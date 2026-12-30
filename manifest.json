@@ -1,0 +1,17 @@
+{
+  "name": "AssetGPS — Offline Inventory Locator",
+  "short_name": "AssetGPS",
+  "description": "100% offline QR-based spare-part locator with instant visual photo confirmation for manufacturing floors.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#F4F5F2",
+  "theme_color": "#D95F18",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='32' fill='%23D95F18'/%3E%3Cpath d='M96 36c-22.1 0-40 17.9-40 40 0 28 40 76 40 76s40-48 40-76c0-22.1-17.9-40-40-40zm0 56a16 16 0 1 1 0-32 16 16 0 0 1 0 32z' fill='%23fff'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    }
+  ]
+}

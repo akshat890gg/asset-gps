@@ -1,0 +1,17 @@
+# OS & Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+.vscode/
+.idea/
+
+# Python / temporary files
+__pycache__/
+*.pyc
+*.log
+*.tmp
+
+# Local backups / env
+.env
+assetgps-backup-*.json

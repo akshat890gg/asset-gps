@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#D95F18" />
+  <meta name="description" content="AssetGPS — 100% Offline QR-Based Inventory Locator for Indian Manufacturing MSMEs." />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
+  <title>AssetGPS — Offline Inventory Locator</title>
+</head>
+<body>
+  <!-- Persistent Industrial Top Bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#scan" data-nav="scan">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z"/>
+            <rect x="9.5" y="8.5" width="5" height="5" rx="0.8"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">AssetGPS</div>
+          <div class="brand-sub">Physical Intelligence • Floor 1</div>
+        </div>
+      </a>
+
+      <nav class="nav-tabs" role="tablist" aria-label="Primary Workspace Views">
+        <button class="nav-tab active" data-view="scan" role="tab" aria-selected="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><path d="M13 13h4v4h-4z"/></svg>
+          <span>Scan</span>
+        </button>
+        <button class="nav-tab" data-view="map" role="tab" aria-selected="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          <span>Shelf Map</span>
+        </button>
+        <button class="nav-tab" data-view="admin" role="tab" aria-selected="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span>Admin &amp; QR</span>
+        </button>
+        <button class="nav-tab" data-view="impact" role="tab" aria-selected="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 3 5-6"/></svg>
+          <span>Plant Impact</span>
+        </button>
+      </nav>
+
+      <div class="status-controls">
+        <div class="offline-pill" title="Zero internet required — local SQLite WAL persistence">
+          <span class="pulse-dot"></span>
+          <span>OFFLINE</span>
+          <span class="hide-xs mono">• 10.42.0.1</span>
+        </div>
+        <button class="icon-btn" id="btnSound" title="Toggle scan confirmation beep" aria-label="Toggle sound">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        </button>
+        <button class="icon-btn" id="btnTheme" title="Toggle Light / High-Contrast Dark Workshop Mode" aria-label="Toggle theme">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- ==================== VIEW 1: TECHNICIAN SCAN & LOCATE ==================== -->
+    <section id="view-scan" class="view active" aria-label="Technician QR Scanner and Visual Locator">
+      <div class="section-intro">
+        <div>
+          <h1>Scan &amp; Visually Confirm</h1>
+          <p>Point camera at any shelf QR label or pick a floor tag below for instant offline photo verification (&lt; 5 sec).</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-sm" id="btnQuickRandomScan">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/></svg>
+            Simulate Next QR Scan
+          </button>
+          <button class="btn btn-sm btn-primary" data-jump="admin-labels">
+            Print Shelf QR Labels
+          </button>
+        </div>
+      </div>
+
+      <div class="scan-layout">
+        <!-- Left Column: Live Camera Scanner + Quick Search + Clickable QR Tags -->
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">QR Code Scanner</h2>
+              <p class="panel-subtitle">Local LAN lookup • zero internet uplink</p>
+            </div>
+            <button class="btn btn-sm btn-primary" id="btnToggleCamera">Start Camera</button>
+          </div>
+          <div class="panel-body">
+            <div class="scanner-viewport" id="scannerViewport">
+              <video id="cameraVideo" playsinline muted></video>
+              <div class="scanner-idle">
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#D95F18" stroke-width="1.8" style="margin-bottom:8px;">
+                  <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>
+                  <rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><path d="M13 13h4v4h-4z"/>
+                </svg>
+                <div style="font-weight:700; font-size:13.5px;">Camera Standby</div>
+                <div style="font-size:11.5px; color:#9aa59e; margin-top:3px;">Click <strong>Start Camera</strong> to scan a physical QR label, or tap any demo bin tag below.</div>
+              </div>
+              <div class="scanner-reticle"><span></span><span></span><span></span><span></span></div>
+              <div class="scan-beam"></div>
+              <div class="scanner-status-bar">
+                <span id="cameraStatusText">DB: SQLite WAL (Local)</span>
+                <span id="lastLatencyText">READY</span>
+              </div>
+            </div>
+
+            <div style="margin-top:14px;">
+              <label for="partSearchInput" class="meta-label" style="display:block; margin-bottom:5px;">Manual Bin Code or Part Search</label>
+              <div class="search-box">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <input id="partSearchInput" class="input" type="text" placeholder="Type BIN-A01-01, bearing, SMC, MCB..." autocomplete="off" />
+                <button class="search-clear" id="searchClearBtn" aria-label="Clear search">✕</button>
+              </div>
+              <div id="searchResultsDropdown" class="search-results-dropdown" role="listbox"></div>
+            </div>
+
+            <div style="margin-top:16px;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span class="meta-label">Tap Any Shelf QR Tag to Scan</span>
+                <span class="mono" style="font-size:10.5px; color:var(--ink-muted);">REAL SCANNABLE QR</span>
+              </div>
+              <div id="quickQrGrid" class="quick-qr-grid"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Instant Visual Confirmation Card -->
+        <div>
+          <div id="confirmationContainer" class="panel confirm-card">
+            <!-- Dynamically rendered by app.js -->
+          </div>
+
+          <div class="speed-strip">
+            <div class="mini-kpi">
+              <div class="mini-kpi-label">Last Lookup Speed</div>
+              <div class="mini-kpi-val" id="kpiLastLookup">14 ms</div>
+              <div class="mini-kpi-note">Target &lt; 5,000 ms</div>
+            </div>
+            <div class="mini-kpi">
+              <div class="mini-kpi-label">Session Scans</div>
+              <div class="mini-kpi-val" id="kpiSessionScans">4</div>
+              <div class="mini-kpi-note">Logged offline (WAL)</div>
+            </div>
+            <div class="mini-kpi">
+              <div class="mini-kpi-label">Avg Search Time</div>
+              <div class="mini-kpi-val" id="kpiAvgSearch">2.5 s</div>
+              <div class="mini-kpi-note">vs 45 min baseline</div>
+            </div>
+            <div class="mini-kpi">
+              <div class="mini-kpi-label">Low / Empty Alerts</div>
+              <div class="mini-kpi-val" id="kpiAlertCount">4</div>
+              <div class="mini-kpi-note" style="color:var(--warn);" id="kpiAlertNote">Action needed</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: VISUAL SHELF MAP ==================== -->
+    <section id="view-map" class="view" aria-label="Visual Factory Shelf Map">
+      <div class="section-intro">
+        <div>
+          <h1>Storeroom Rack &amp; Bin Map</h1>
+          <p>Visual occupancy map across all factory bays. Click any bin tile to open instant photo verification.</p>
+        </div>
+        <button class="btn btn-primary btn-sm" id="btnAddPartFromMap">+ Add Shelf / Part</button>
+      </div>
+
+      <div class="filter-bar" id="mapFilters">
+        <button class="filter-pill active" data-filter="all">All Bins</button>
+        <button class="filter-pill" data-filter="ok">In Stock</button>
+        <button class="filter-pill" data-filter="warn">Low Stock</button>
+        <button class="filter-pill" data-filter="crit">Out of Stock</button>
+        <button class="filter-pill" data-filter="flag">Discrepancy Flagged</button>
+        <button class="filter-pill" data-filter="multi">Multi-Part Bins</button>
+      </div>
+
+      <div id="racksGrid" class="racks-grid"></div>
+    </section>
+
+    <!-- ==================== VIEW 3: STOREKEEPER ADMIN & QR STUDIO ==================== -->
+    <section id="view-admin" class="view" aria-label="Storekeeper Admin and QR Label Printing">
+      <div class="section-intro">
+        <div>
+          <h1>Storekeeper Admin &amp; QR Studio</h1>
+          <p>Manage shelves, part photos, stock quantities, and print industrial QR labels directly offline.</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-sm" id="btnExportBackup">Export JSON Backup</button>
+          <button class="btn btn-sm" id="btnResetDemo">Reset Demo Data</button>
+          <button class="btn btn-sm btn-primary" id="btnAddPart">+ Add New Part</button>
+        </div>
+      </div>
+
+      <div class="subtabs" role="tablist">
+        <button class="subtab active" data-subtab="admin-inventory">Inventory &amp; Shelves</button>
+        <button class="subtab" data-subtab="admin-labels">Bulk QR Label Studio</button>
+        <button class="subtab" data-subtab="admin-logs">Scan Logs &amp; Flags</button>
+      </div>
+
+      <!-- Sub-tab: Inventory Table -->
+      <div id="admin-inventory" class="admin-subview active">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Local SQLite Inventory Register</h2>
+              <p class="panel-subtitle" id="adminTableCount">Showing all parts</p>
+            </div>
+            <div class="search-box" style="width:260px;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input id="adminSearchInput" class="input" type="text" placeholder="Filter SKU, name, bin..." />
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Part &amp; Photo</th>
+                  <th>Bin Location</th>
+                  <th>Qty / Min</th>
+                  <th>Status</th>
+                  <th>Unit Cost</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="adminInventoryTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-tab: Bulk QR Label Studio -->
+      <div id="admin-labels" class="admin-subview">
+        <div class="qr-studio-layout">
+          <div class="panel qr-controls-panel">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Label Print Settings</h2>
+                <p class="panel-subtitle">ISO/IEC 18004 EC-M (15% dust recovery)</p>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="form-field" style="margin-bottom:12px;">
+                <label for="labelFormatSelect">Sticker Sheet Format</label>
+                <select id="labelFormatSelect" class="select">
+                  <option value="a4">A4 Industrial Sheet (3-column grid)</option>
+                  <option value="thermal">Thermal Roll 50mm × 30mm</option>
+                </select>
+              </div>
+
+              <div style="display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap;">
+                <button class="btn btn-sm" id="btnSelectAllLabels">Select All</button>
+                <button class="btn btn-sm" id="btnSelectLowLabels">Low/Empty Only</button>
+                <button class="btn btn-sm" id="btnClearLabels">Clear</button>
+              </div>
+
+              <div id="qrSelectList" class="qr-select-list"></div>
+
+              <button class="btn btn-primary btn-lg" id="btnPrintLabels" style="width:100%; margin-top:14px;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                Print Selected Labels (<span id="selectedLabelCount">0</span>)
+              </button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Live Print Preview</h2>
+                <p class="panel-subtitle">Real scannable QR codes encoded for offline AssetGPS lookup</p>
+              </div>
+              <span class="badge badge-lan">Ready for Lamination</span>
+            </div>
+            <div class="panel-body">
+              <div id="labelSheet" class="label-sheet"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-tab: Scan Logs & Discrepancies -->
+      <div id="admin-logs" class="admin-subview">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Scan Audit Trail &amp; Discrepancy Flags</h2>
+              <p class="panel-subtitle">Every scan, issue, and discrepancy synced locally to WAL log</p>
+            </div>
+            <button class="btn btn-sm" id="btnClearLogs">Clear Audit Log</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Action</th>
+                  <th>Bin</th>
+                  <th>Part</th>
+                  <th>Lookup</th>
+                  <th>Notes</th>
+                </tr>
+              </thead>
+              <tbody id="adminLogsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: PLANT IMPACT & RESILIENCE ==================== -->
+    <section id="view-impact" class="view" aria-label="Plant Manager Impact Dashboard and Crash Safety">
+      <div class="section-intro">
+        <div>
+          <h1>Plant Impact, ROI &amp; Crash Safety</h1>
+          <p>Live downtime-reduction telemetry, MSME ROI model, and SQLite WAL power-cut recovery demonstration.</p>
+        </div>
+        <span class="badge badge-accent">Smart India Hackathon • MSME Edition</span>
+      </div>
+
+      <div class="kpi-hero-grid">
+        <div class="kpi-card ok">
+          <div class="kpi-label">Part Search Time</div>
+          <div class="kpi-value" id="impactAvgSearch">&lt; 5 sec</div>
+          <div class="kpi-delta">-99.8% vs 45 min baseline</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Stock Accuracy Target</div>
+          <div class="kpi-value" id="impactAccuracy">98%</div>
+          <div class="kpi-delta">+28 pts vs 70% paper register</div>
+        </div>
+        <div class="kpi-card ok">
+          <div class="kpi-label">Annual Hidden Cost Saved</div>
+          <div class="kpi-value">₹74L+</div>
+          <div class="kpi-delta">Year-1 ROI model: 1,774%</div>
+        </div>
+        <div class="kpi-card lan">
+          <div class="kpi-label">Hardware Cost vs ERP</div>
+          <div class="kpi-value">₹7,000</div>
+          <div class="kpi-delta" style="color:var(--lan);">vs ₹50L+ SAP / Oracle</div>
+        </div>
+      </div>
+
+      <div class="impact-grid">
+        <!-- Interactive ROI Calculator -->
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Interactive Factory ROI Estimator</h2>
+              <p class="panel-subtitle">Adjust parameters to match your plant floor</p>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="slider-row">
+              <div class="slider-label">
+                <span>Monthly Unplanned Breakdowns</span>
+                <span class="mono" id="valOutages">12 outages/mo</span>
+              </div>
+              <input type="range" id="rngOutages" min="2" max="40" value="12" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-label">
+                <span>Current Avg Part Search Time</span>
+                <span class="mono" id="valSearchMin">45 min</span>
+              </div>
+              <input type="range" id="rngSearchMin" min="10" max="90" value="45" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-label">
+                <span>Downtime Cost per Hour (₹)</span>
+                <span class="mono" id="valHourlyCost">₹18,000 / hr</span>
+              </div>
+              <input type="range" id="rngHourlyCost" min="5000" max="100000" step="1000" value="18000" />
+            </div>
+
+            <div class="roi-summary-box">
+              <div>
+                <div class="meta-label">Hours Saved / Yr</div>
+                <div class="mono" style="font-size:19px; font-weight:800; color:var(--ok);" id="roiHours">108 hrs</div>
+              </div>
+              <div>
+                <div class="meta-label">Annual Savings</div>
+                <div class="mono" style="font-size:19px; font-weight:800; color:var(--accent);" id="roiSavings">₹19.44 L</div>
+              </div>
+              <div>
+                <div class="meta-label">Hardware Payback</div>
+                <div class="mono" style="font-size:19px; font-weight:800; color:var(--lan);" id="roiPayback">1.3 days</div>
+              </div>
+            </div>
+
+            <div style="margin-top:16px;">
+              <div class="meta-label" style="margin-bottom:8px;">Search Time Comparison (Pure SVG)</div>
+              <div id="comparisonChart"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SQLite WAL Crash-Safety Simulator -->
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">SQLite WAL Power-Cut Simulator</h2>
+              <p class="panel-subtitle">FR12–FR13 • Verifies crash-safe recovery during outages</p>
+            </div>
+            <span class="badge badge-ok" id="walStatusBadge">WAL HEALTHY</span>
+          </div>
+          <div class="panel-body">
+            <div class="wal-console" id="walConsole" aria-live="polite"></div>
+            <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;">
+              <button class="btn btn-danger-outline btn-sm" id="btnSimulatePowerCut">
+                ⚡ Simulate Mid-Write Power Cut
+              </button>
+              <button class="btn btn-sm" id="btnRunIntegrityCheck">
+                Run PRAGMA integrity_check
+              </button>
+            </div>
+
+            <div style="margin-top:16px;">
+              <div class="meta-label" style="margin-bottom:8px;">System Architecture (100% On-Premise)</div>
+              <div style="background:var(--bg-subtle); border:1px solid var(--border); border-radius:var(--radius); padding:10px 12px; font-family:var(--font-mono); font-size:11.5px; line-height:1.6;">
+                [Technician Phone] ──LAN/WiFi (No Internet)──▶ [Raspberry Pi: ₹7,000]<br/>
+                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ C++ HTTP Server (:8080)<br/>
+                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ SQLite (WAL Mode) DB<br/>
+                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└─ Local Bin Photo Store
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Future Roadmap & Government Alignment -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Product Roadmap (2026–2029) &amp; Policy Alignment</h2>
+            <p class="panel-subtitle">Scalable architecture ready for AR, Digital Twin, and AI forecasting</p>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div id="roadmapGrid" class="roadmap-grid"></div>
+          <div id="initiativesStrip" style="display:flex; gap:8px; flex-wrap:wrap; margin-top:14px;"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <strong>AssetGPS</strong> • Offline QR-Based Inventory Locator • Zero Cloud Dependency • Runs on local ₹7,000 Raspberry Pi + SQLite WAL
+  </footer>
+
+  <!-- Modal: Add / Edit Part & Shelf -->
+  <div class="modal-backdrop" id="partModal" role="dialog" aria-modal="true" aria-labelledby="partModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="partModalTitle">Add Spare Part</h2>
+        <button class="icon-btn" data-close="partModal" aria-label="Close modal">✕</button>
+      </div>
+      <form id="partForm">
+        <div class="modal-body">
+          <input type="hidden" id="fId" />
+          <div class="form-grid">
+            <div class="form-field full">
+              <label for="fName">Part Name *</label>
+              <input id="fName" class="input" required placeholder="e.g., SKF 6205-2RS Ball Bearing" />
+            </div>
+            <div class="form-field">
+              <label for="fSku">Part Number / SKU *</label>
+              <input id="fSku" class="input mono" required placeholder="e.g., SKF-6205-2RS" />
+            </div>
+            <div class="form-field">
+              <label for="fCategory">Category</label>
+              <select id="fCategory" class="select">
+                <option>Mechanical</option>
+                <option>Pneumatics</option>
+                <option>Electrical</option>
+                <option>Sensors</option>
+                <option>Seals</option>
+                <option>Fasteners</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="fLocation">Shelf / Bin Code *</label>
+              <input id="fLocation" class="input mono" list="existingBinsList" required placeholder="BIN-A01-01" />
+              <datalist id="existingBinsList"></datalist>
+            </div>
+            <div class="form-field">
+              <label for="fMachine">Machine / Line</label>
+              <input id="fMachine" class="input" placeholder="e.g., CNC Turning Cell #1" />
+            </div>
+            <div class="form-field">
+              <label for="fQty">Quantity *</label>
+              <input id="fQty" class="input mono" type="number" min="0" required value="10" />
+            </div>
+            <div class="form-field">
+              <label for="fMin">Minimum Threshold *</label>
+              <input id="fMin" class="input mono" type="number" min="0" required value="4" />
+            </div>
+            <div class="form-field">
+              <label for="fUnit">Unit</label>
+              <input id="fUnit" class="input" value="pcs" />
+            </div>
+            <div class="form-field">
+              <label for="fPrice">Unit Price (₹)</label>
+              <input id="fPrice" class="input mono" type="number" min="0" value="450" />
+            </div>
+            <div class="form-field full">
+              <label for="fSpecs">Technical Specifications</label>
+              <input id="fSpecs" class="input" placeholder="Dimensions, voltage, pressure rating..." />
+            </div>
+            <div class="form-field full">
+              <label>Bin / Part Photo (Real Photo Upload or Camera Capture)</label>
+              <div class="photo-upload-box">
+                <img id="fPhotoPreview" class="photo-upload-preview" alt="Part preview" />
+                <div style="flex:1;">
+                  <input id="fPhotoFile" type="file" accept="image/*" capture="environment" style="font-size:12px; width:100%;" />
+                  <div style="font-size:11px; color:var(--ink-muted); margin-top:4px;">Stored locally offline (data URL / Pi disk). Works directly with phone rear camera.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn" data-close="partModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save to Local SQLite</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Report Discrepancy -->
+  <div class="modal-backdrop" id="discrepancyModal" role="dialog" aria-modal="true" aria-labelledby="discTitle">
+    <div class="modal" style="max-width:460px;">
+      <div class="modal-header">
+        <h2 id="discTitle">Report Stock Discrepancy</h2>
+        <button class="icon-btn" data-close="discrepancyModal" aria-label="Close modal">✕</button>
+      </div>
+      <form id="discrepancyForm">
+        <div class="modal-body">
+          <p style="margin-top:0; font-size:13px; color:var(--ink-secondary);" id="discPartLabel"></p>
+          <div class="form-field">
+            <label for="discNote">What looks mismatched? *</label>
+            <textarea id="discNote" class="textarea" rows="3" required placeholder="e.g., Physical bin has 2 pcs, app shows 5 pcs."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn" data-close="discrepancyModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Flag for Storekeeper</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Photo Zoom Lightbox -->
+  <div class="modal-backdrop" id="lightboxModal" role="dialog" aria-modal="true" aria-label="Zoomed part photo">
+    <div style="position:relative; text-align:center;">
+      <img id="lightboxImg" class="lightbox-img" alt="Zoomed bin photo" />
+      <div style="color:#fff; margin-top:10px; font-weight:700;" id="lightboxCaption"></div>
+      <button class="btn btn-sm" style="margin-top:10px;" data-close="lightboxModal">Close Preview</button>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="qr.js"></script>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
