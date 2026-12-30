@@ -224,6 +224,7 @@
 
   function renderActiveView(viewId) {
     if (viewId === 'scan') renderScanView();
+    if (viewId === 'ai') renderAiStudio();
     if (viewId === 'map') renderShelfMap();
     if (viewId === 'admin') {
       renderAdminTable();
@@ -423,6 +424,7 @@
             </button>
             <button class="btn btn-sm" id="btnReportDisc">Report Mismatch</button>
             <button class="btn btn-sm" id="btnPrintThisBin">Print QR</button>
+            <button class="btn btn-sm btn-ai-inline" id="btnAskAiPart">Ask AI</button>
           </div>
         </div>
       </div>
@@ -471,6 +473,13 @@
       state.selectedLabels = [part.locationCode];
       saveState();
       switchView('admin', 'admin-labels');
+    });
+
+    $('#btnAskAiPart').addEventListener('click', () => {
+      openAiDrawer();
+      askAssetGpsAi(
+        `Tell me about ${part.name} (${part.sku}) in ${part.locationCode}: current stock, machine line, common failure checks, and whether we should reorder.`
+      );
     });
   }
 
@@ -1165,9 +1174,337 @@
     });
   });
 
+  // ---------- AssetGPS AI Copilot Engine ----------
+  let aiBackendBase = '';
+  let aiStatus = { provider: 'offline', model: 'local-assistant', live: false };
+  const aiMessages = [
+    {
+      role: 'assistant',
+      text:
+        'Hi! I\'m **AssetGPS AI** — your floor maintenance & inventory copilot. Ask me to locate any part, diagnose a machine breakdown (e.g. **CNC #1 vibration** or **Press #2 air leak**), or calculate your low-stock reorder budget in **₹**.',
+      bins: [],
+      meta: 'Ready • Live shelf inventory synced'
+    }
+  ];
+
+  function formatAiMarkdown(text) {
+    return esc(text)
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\b(BIN-[A-Z0-9]+-\d{2})\b/g, '<code>$1</code>');
+  }
+
+  function extractBinsFromText(text) {
+    const out = [];
+    const re = /\b(BIN-[A-Z0-9]+-\d{2})\b/g;
+    let m;
+    while ((m = re.exec(String(text || '').toUpperCase())) !== null) {
+      if (!out.includes(m[1])) out.push(m[1]);
+    }
+    return out;
+  }
+
+  async function detectAiBackend() {
+    const candidates = window.location.protocol.startsWith('http')
+      ? ['', 'http://127.0.0.1:8080']
+      : ['http://127.0.0.1:8080'];
+    for (const base of candidates) {
+      try {
+        const res = await fetch(base + '/status', { method: 'GET' });
+        if (!res.ok) continue;
+        const data = await res.json();
+        if (data && data.provider) {
+          aiBackendBase = base;
+          aiStatus = {
+            provider: data.provider,
+            model: data.model || data.provider,
+            live: data.provider !== 'demo'
+          };
+          updateAiStatusBadges();
+          return;
+        }
+      } catch { /* try next candidate */ }
+    }
+    aiStatus = { provider: 'offline', model: 'offline-smart-index', live: false };
+    updateAiStatusBadges();
+  }
+
+  function updateAiStatusBadges() {
+    const shortLabel =
+      aiStatus.provider === 'gemini'
+        ? `GEMINI • ${aiStatus.model.replace('gemini-', '')}`
+        : aiStatus.provider === 'groq'
+          ? 'GROQ LIVE'
+          : aiStatus.provider === 'bedrock'
+            ? 'BEDROCK LIVE'
+            : aiStatus.provider === 'demo'
+              ? 'AI SERVER (DEMO)'
+              : 'LOCAL AI';
+
+    $('#aiStatusText').textContent = shortLabel;
+    $('#aiChatModeBadge').textContent = shortLabel;
+    $('#aiModelSubtitle').textContent =
+      aiStatus.live
+        ? `Connected to ${aiStatus.provider.toUpperCase()} (${aiStatus.model})`
+        : 'Offline client-side smart index (connect AI server for full LLM)';
+    $('#aiDrawerModel').textContent =
+      aiStatus.live
+        ? `${aiStatus.provider.toUpperCase()} • ${aiStatus.model}`
+        : 'Local offline shelf search';
+  }
+
+  function renderAiContextStats() {
+    const statsEl = $('#aiContextStats');
+    if (!statsEl) return;
+    const lowOrEmpty = state.parts.filter((p) => p.quantity <= p.minThreshold).length;
+    const flagged = state.parts.filter((p) => p.discrepancyFlag).length;
+    const totalVal = state.parts.reduce((s, p) => s + p.quantity * p.unitPrice, 0);
+    statsEl.innerHTML = `
+      <div class="ai-stat-box"><div class="num">${state.parts.length}</div><div class="lbl">Synced SKUs</div></div>
+      <div class="ai-stat-box"><div class="num">${state.locations.length}</div><div class="lbl">QR Bins</div></div>
+      <div class="ai-stat-box"><div class="num" style="color:var(--warn)">${lowOrEmpty}</div><div class="lbl">Low / Empty</div></div>
+      <div class="ai-stat-box"><div class="num" style="color:var(--crit)">${flagged}</div><div class="lbl">Flagged</div></div>
+      <div class="ai-stat-box" style="grid-column:1/-1;"><div class="num" style="color:var(--ok)">${formatINR(totalVal)}</div><div class="lbl">Total On-Shelf Stock Value</div></div>
+    `;
+  }
+
+  function buildBinCardsHtml(binCodes) {
+    const valid = (binCodes || [])
+      .map((code) => ({
+        code,
+        part: state.parts.find((p) => p.locationCode.toUpperCase() === code.toUpperCase())
+      }))
+      .filter((x) => x.part);
+    if (!valid.length) return '';
+    return `<div class="ai-bin-cards">${valid
+      .slice(0, 6)
+      .map(
+        ({ code, part }) => `
+        <button type="button" class="ai-bin-card" data-ai-open-bin="${esc(code)}" title="Open ${esc(code)} photo confirmation">
+          <img src="${esc(part.photo || DEFAULT_PHOTO_PLACEHOLDER)}" alt="${esc(part.name)}" />
+          <div class="ai-bin-card-info">
+            <div class="ai-bin-card-code">${esc(code)}</div>
+            <div class="ai-bin-card-name">${esc(part.name)}</div>
+            <div class="ai-bin-card-qty">${part.quantity} ${esc(part.unit)} • Click to view</div>
+          </div>
+        </button>`
+      )
+      .join('')}</div>`;
+  }
+
+  function renderAiMessagesInto(containerEl) {
+    if (!containerEl) return;
+    containerEl.innerHTML = aiMessages
+      .map((m) => {
+        if (m.role === 'user') {
+          return `<div class="ai-msg user">${esc(m.text)}</div>`;
+        }
+        return `<div class="ai-msg assistant">
+          <div>${formatAiMarkdown(m.text)}</div>
+          ${buildBinCardsHtml(m.bins)}
+          ${m.meta ? `<div class="ai-msg-meta">${esc(m.meta)}</div>` : ''}
+        </div>`;
+      })
+      .join('');
+    containerEl.scrollTop = containerEl.scrollHeight;
+    containerEl.querySelectorAll('[data-ai-open-bin]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        closeAiDrawer();
+        performLookup(btn.dataset.aiOpenBin, null, 'AI COPILOT');
+        switchView('scan');
+      });
+    });
+  }
+
+  function renderAiStudio() {
+    updateAiStatusBadges();
+    renderAiContextStats();
+    renderAiMessagesInto($('#aiMainMessages'));
+    renderAiMessagesInto($('#aiDrawerMessages'));
+  }
+
+  function localOfflineAiReply(prompt) {
+    const q = String(prompt || '').toLowerCase();
+    if (/low|reorder|empty|out of stock|alert|flag|budget/.test(q)) {
+      const items = state.parts.filter((p) => p.quantity <= p.minThreshold || p.discrepancyFlag);
+      if (!items.length) return { reply: 'All bins are stocked above threshold with no discrepancy flags.', bins: [] };
+      let total = 0;
+      const lines = items.map((p) => {
+        const need = Math.max(p.minThreshold * 2 - p.quantity, p.minThreshold, 1);
+        const cost = p.quantity <= p.minThreshold ? need * p.unitPrice : 0;
+        total += cost;
+        const st = p.quantity <= 0 ? 'OUT OF STOCK' : p.quantity <= p.minThreshold ? 'LOW STOCK' : 'FLAGGED';
+        return `• **${p.locationCode}** — ${p.name} (\`${p.sku}\`): ${p.quantity}/${p.minThreshold} ${p.unit} [${st}]${cost ? ` • Order +${need} (${formatINR(cost)})` : ''}`;
+      });
+      return {
+        reply: `**Priority Stock & Flagged Bins:**\n${lines.join('\n')}\n\nEstimated reorder budget: **${formatINR(total)}**`,
+        bins: Array.from(new Set(items.map((i) => i.locationCode)))
+      };
+    }
+    if (/summary|overview|total|value/.test(q)) {
+      const val = state.parts.reduce((s, p) => s + p.quantity * p.unitPrice, 0);
+      const low = state.parts.filter((p) => p.quantity <= p.minThreshold).length;
+      return {
+        reply: `**AssetGPS Floor Summary (Offline):**\n• **${state.parts.length} SKUs** across **${state.locations.length} QR bins**\n• Total stock value: **${formatINR(val)}**\n• Low / out-of-stock alerts: **${low}**`,
+        bins: []
+      };
+    }
+    const tokens = q.replace(/[^a-z0-9]+/g, ' ').split(' ').filter((t) => t.length >= 2);
+    const hits = state.parts
+      .map((p) => {
+        const hay = `${p.name} ${p.sku} ${p.locationCode} ${p.category} ${p.machineLine} ${p.specs}`.toLowerCase();
+        const score = tokens.reduce((acc, t) => acc + (hay.includes(t) ? 1 : 0), 0);
+        return { p, score };
+      })
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 4);
+    if (!hits.length) {
+      return {
+        reply: 'No matching spare part found offline. Try asking for a bearing (`6205`), valve (`SMC`), sensor (`M12`), breaker (`MCB`), or **low-stock reorder**.',
+        bins: []
+      };
+    }
+    return {
+      reply:
+        `**Matching Spare Parts (Offline Index):**\n` +
+        hits.map(({ p }) => `• **${p.locationCode}** — ${p.name} (\`${p.sku}\`): ${p.quantity} ${p.unit} • ${p.machineLine}`).join('\n'),
+      bins: Array.from(new Set(hits.map((h) => h.p.locationCode)))
+    };
+  }
+
+  async function askAssetGpsAi(prompt, resetFlag = false) {
+    const clean = String(prompt || '').trim();
+    if (!clean) return;
+    aiMessages.push({ role: 'user', text: clean });
+    aiMessages.push({ role: 'assistant', text: 'Checking live shelf inventory…', bins: [], meta: 'Analyzing…' });
+    renderAiStudio();
+
+    const pendingIdx = aiMessages.length - 1;
+    const t0 = performance.now();
+    const lightInventory = state.parts.map((p) => ({
+      id: p.id,
+      sku: p.sku,
+      name: p.name,
+      category: p.category,
+      locationCode: p.locationCode,
+      quantity: p.quantity,
+      minThreshold: p.minThreshold,
+      unit: p.unit,
+      unitPrice: p.unitPrice,
+      specs: p.specs,
+      machineLine: p.machineLine,
+      discrepancyFlag: p.discrepancyFlag,
+      discrepancyNote: p.discrepancyNote
+    }));
+
+    try {
+      const res = await fetch(aiBackendBase + '/invocations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: clean, inventory: lightInventory, reset: resetFlag })
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const reply = typeof data === 'string' ? data : (data.reply || JSON.stringify(data));
+      const bins = Array.isArray(data.bins) && data.bins.length ? data.bins : extractBinsFromText(reply);
+      const ms = Math.round(performance.now() - t0);
+      aiStatus = {
+        provider: data.provider || aiStatus.provider,
+        model: data.model || aiStatus.model,
+        live: data.provider && data.provider !== 'demo'
+      };
+      aiMessages[pendingIdx] = {
+        role: 'assistant',
+        text: reply,
+        bins,
+        meta: `${(data.provider || 'ai').toUpperCase()} • ${data.model || ''} • ${ms} ms`
+      };
+    } catch {
+      const local = localOfflineAiReply(clean);
+      aiMessages[pendingIdx] = {
+        role: 'assistant',
+        text: local.reply,
+        bins: local.bins,
+        meta: 'Offline Smart Index (AI server unreachable)'
+      };
+    }
+    renderAiStudio();
+  }
+
+  function openAiDrawer() {
+    $('#aiDrawer').classList.add('open');
+    $('#aiDrawerBackdrop').classList.add('open');
+    renderAiStudio();
+    setTimeout(() => $('#aiDrawerInput').focus(), 120);
+  }
+
+  function closeAiDrawer() {
+    $('#aiDrawer').classList.remove('open');
+    $('#aiDrawerBackdrop').classList.remove('open');
+  }
+
+  $('#btnOpenAiDrawer').addEventListener('click', openAiDrawer);
+  $('#btnCloseAiDrawer').addEventListener('click', closeAiDrawer);
+  $('#aiDrawerBackdrop').addEventListener('click', closeAiDrawer);
+  $('#btnAiExpandFull').addEventListener('click', () => {
+    closeAiDrawer();
+    switchView('ai');
+  });
+
+  $('#quickAiForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const val = $('#quickAiInput').value.trim();
+    if (!val) return;
+    $('#quickAiInput').value = '';
+    openAiDrawer();
+    askAssetGpsAi(val);
+  });
+
+  $('#aiMainForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const val = $('#aiMainInput').value.trim();
+    if (!val) return;
+    $('#aiMainInput').value = '';
+    askAssetGpsAi(val);
+  });
+
+  $('#aiDrawerForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const val = $('#aiDrawerInput').value.trim();
+    if (!val) return;
+    $('#aiDrawerInput').value = '';
+    askAssetGpsAi(val);
+  });
+
+  $$('[data-ai-prompt]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const prompt = btn.dataset.aiPrompt;
+      if (!$('#view-ai').classList.contains('active')) openAiDrawer();
+      askAssetGpsAi(prompt);
+    });
+  });
+
+  $('#btnAiResetChat').addEventListener('click', () => {
+    aiMessages.length = 0;
+    aiMessages.push({
+      role: 'assistant',
+      text: 'Started a fresh AssetGPS AI conversation. Ask about any spare part, machine fault, or bin code!',
+      bins: [],
+      meta: 'Context cleared • Live inventory synced'
+    });
+    fetch(aiBackendBase + '/invocations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: 'Give a one-line greeting ready to assist.', reset: true })
+    }).catch(() => {});
+    renderAiStudio();
+  });
+
   // ---------- Boot ----------
   applyTheme();
   updateSoundBtn();
+  detectAiBackend();
   const params = new URLSearchParams(window.location.search);
   const deepBin = params.get('bin');
   if (deepBin) {
@@ -1175,4 +1512,5 @@
   } else {
     renderScanView();
   }
+  renderAiStudio();
 })();

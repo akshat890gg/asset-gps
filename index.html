@@ -7,10 +7,10 @@
   <meta name="description" content="AssetGPS — 100% Offline QR-Based Inventory Locator for Indian Manufacturing MSMEs." />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="styles.css" />
-  <title>AssetGPS — Offline Inventory Locator</title>
+  <title>AssetGPS AI — Offline QR &amp; Physical Intelligence</title>
 </head>
 <body>
-  <!-- Persistent Industrial Top Bar -->
+  <!-- Persistent Industrial AI Top Bar -->
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="#scan" data-nav="scan">
@@ -21,7 +21,7 @@
           </svg>
         </div>
         <div>
-          <div class="brand-title">AssetGPS</div>
+          <div class="brand-title">AssetGPS <span class="ai-wordmark">AI</span></div>
           <div class="brand-sub">Physical Intelligence • Floor 1</div>
         </div>
       </a>
@@ -30,6 +30,10 @@
         <button class="nav-tab active" data-view="scan" role="tab" aria-selected="true">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><path d="M13 13h4v4h-4z"/></svg>
           <span>Scan</span>
+        </button>
+        <button class="nav-tab nav-tab-ai" data-view="ai" role="tab" aria-selected="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+          <span>AI Copilot</span>
         </button>
         <button class="nav-tab" data-view="map" role="tab" aria-selected="false">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
@@ -41,16 +45,23 @@
         </button>
         <button class="nav-tab" data-view="impact" role="tab" aria-selected="false">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 3 5-6"/></svg>
-          <span>Plant Impact</span>
+          <span>Impact</span>
         </button>
       </nav>
 
       <div class="status-controls">
-        <div class="offline-pill" title="Zero internet required — local SQLite WAL persistence">
-          <span class="pulse-dot"></span>
-          <span>OFFLINE</span>
-          <span class="hide-xs mono">• 10.42.0.1</span>
+        <div class="ai-status-pill" id="aiStatusPill" title="Live LLM Copilot connection status">
+          <span class="ai-dot"></span>
+          <span id="aiStatusText">AI READY</span>
         </div>
+        <div class="offline-pill" title="Zero internet required for core QR lookup — local SQLite WAL persistence">
+          <span class="pulse-dot"></span>
+          <span class="hide-xs">OFFLINE QR</span>
+        </div>
+        <button class="btn-ai-trigger" id="btnOpenAiDrawer" title="Open AssetGPS AI Copilot drawer">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+          <span class="hide-xs">Ask AI</span>
+        </button>
         <button class="icon-btn" id="btnSound" title="Toggle scan confirmation beep" aria-label="Toggle sound">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
         </button>
@@ -64,6 +75,25 @@
   <main class="main">
     <!-- ==================== VIEW 1: TECHNICIAN SCAN & LOCATE ==================== -->
     <section id="view-scan" class="view active" aria-label="Technician QR Scanner and Visual Locator">
+      <!-- AI Quick-Ask Command Bar -->
+      <div class="ai-command-bar">
+        <div class="ai-command-inner">
+          <div class="ai-spark-badge" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+          </div>
+          <form id="quickAiForm" class="ai-command-form">
+            <input id="quickAiInput" type="text" placeholder="Ask AssetGPS AI: &quot;CNC #1 spindle vibrating, which bin?&quot; or &quot;Show low-stock reorder cost in ₹&quot;..." autocomplete="off" />
+            <button type="submit" class="btn-ai-submit">Ask AI</button>
+          </form>
+        </div>
+        <div class="ai-command-chips">
+          <button type="button" class="ai-chip" data-ai-prompt="CNC #1 spindle is vibrating — which spare parts and bin codes should I check?">CNC #1 vibration</button>
+          <button type="button" class="ai-chip" data-ai-prompt="Hydraulic Press #2 has an air leak. Which pneumatic parts and bins do I need?">Press #2 air leak</button>
+          <button type="button" class="ai-chip" data-ai-prompt="Show all out-of-stock, low-stock, and flagged bins with estimated reorder budget in ₹.">Low-stock &amp; reorder ₹</button>
+          <button type="button" class="ai-chip" data-ai-prompt="Give me a quick inventory summary of all racks, SKUs, and total stock value.">Inventory summary</button>
+        </div>
+      </div>
+
       <div class="section-intro">
         <div>
           <h1>Scan &amp; Visually Confirm</h1>
@@ -157,6 +187,75 @@
               <div class="mini-kpi-note" style="color:var(--warn);" id="kpiAlertNote">Action needed</div>
             </div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 1B: AI COPILOT STUDIO ==================== -->
+    <section id="view-ai" class="view" aria-label="AssetGPS AI Maintenance and Inventory Copilot">
+      <div class="section-intro">
+        <div>
+          <h1>AssetGPS AI Copilot</h1>
+          <p>Ask in plain English to locate spare parts, diagnose machine breakdowns, or plan urgent reorders — grounded live in your shelf inventory.</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-sm" id="btnAiResetChat">New Conversation</button>
+        </div>
+      </div>
+
+      <div class="ai-studio-grid">
+        <aside class="panel ai-sidebar">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Live Floor Context</h2>
+              <p class="panel-subtitle" id="aiModelSubtitle">Syncing inventory…</p>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="ai-context-stats" id="aiContextStats"></div>
+
+            <div class="meta-label" style="margin:16px 0 8px;">Smart Diagnostic Prompts</div>
+            <div class="ai-prompt-list">
+              <button class="ai-prompt-card" data-ai-prompt="CNC #1 spindle is vibrating — which spare parts and bin codes should I check?">
+                <strong>Diagnose CNC #1 Vibration</strong>
+                <span>Finds bearings, fasteners &amp; exact bin photos</span>
+              </button>
+              <button class="ai-prompt-card" data-ai-prompt="Hydraulic Press #2 has an air leak. Which pneumatic parts and bins do I need?">
+                <strong>Press #2 Pneumatic Leak</strong>
+                <span>Locates valves &amp; push-in air fittings</span>
+              </button>
+              <button class="ai-prompt-card" data-ai-prompt="Auto-Assembly Conveyor #4 is not detecting parts. What should I inspect?">
+                <strong>Conveyor #4 Sensor Fault</strong>
+                <span>Checks proximity sensors &amp; PLC relays</span>
+              </button>
+              <button class="ai-prompt-card" data-ai-prompt="Show all out-of-stock, low-stock, and flagged bins with estimated reorder budget in ₹.">
+                <strong>Reorder Risk &amp; Budget (₹)</strong>
+                <span>Prioritizes empty, low &amp; flagged shelves</span>
+              </button>
+              <button class="ai-prompt-card" data-ai-prompt="Main panel MCB keeps tripping. Which electrical spares are in stock right now?">
+                <strong>Electrical Panel Tripping</strong>
+                <span>MCBs, relays, contactors &amp; stock count</span>
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        <div class="panel ai-chat-panel">
+          <div class="panel-header">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <div class="ai-avatar-sm">AI</div>
+              <div>
+                <h2 class="panel-title">Physical Intelligence Assistant</h2>
+                <p class="panel-subtitle">Real-time sync with your local shelves &amp; QR photos</p>
+              </div>
+            </div>
+            <span class="badge badge-ai" id="aiChatModeBadge">CHECKING…</span>
+          </div>
+          <div class="ai-messages" id="aiMainMessages"></div>
+          <form class="ai-composer" id="aiMainForm">
+            <input id="aiMainInput" class="input" type="text" placeholder="Ask about a part, bin code, fault symptom, or reorder cost..." autocomplete="off" required />
+            <button type="submit" class="btn-ai-submit" id="aiMainSend">Send</button>
+          </form>
         </div>
       </div>
     </section>
@@ -562,6 +661,29 @@
       <button class="btn btn-sm" style="margin-top:10px;" data-close="lightboxModal">Close Preview</button>
     </div>
   </div>
+
+  <!-- Slide-Over AI Copilot Drawer (available from any tab) -->
+  <div class="ai-drawer-backdrop" id="aiDrawerBackdrop"></div>
+  <aside class="ai-drawer" id="aiDrawer" aria-label="AssetGPS AI Quick Copilot Drawer">
+    <div class="ai-drawer-header">
+      <div style="display:flex; align-items:center; gap:9px;">
+        <div class="ai-avatar-sm">AI</div>
+        <div>
+          <div style="font-weight:800; font-size:14.5px;">AssetGPS Copilot</div>
+          <div style="font-size:11px; color:var(--ink-muted);" id="aiDrawerModel">Synced with live shelf data</div>
+        </div>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button class="btn btn-sm" id="btnAiExpandFull" title="Open full AI Copilot tab">Expand</button>
+        <button class="icon-btn" id="btnCloseAiDrawer" aria-label="Close AI Copilot">✕</button>
+      </div>
+    </div>
+    <div class="ai-messages" id="aiDrawerMessages"></div>
+    <form class="ai-composer" id="aiDrawerForm">
+      <input id="aiDrawerInput" class="input" type="text" placeholder="Ask about any part, fault, or bin..." autocomplete="off" required />
+      <button type="submit" class="btn-ai-submit" id="aiDrawerSend">Send</button>
+    </form>
+  </aside>
 
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
